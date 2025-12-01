@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Astro Dungeons – hex dobrodružství</title>
+  <style>
+    :root {
+      --ink: #e6edff;
+      --muted: #a6b0d6;
+      --accent: #6fe3ff;
+      --danger: #ff7b9c;
+      --shadow: rgba(0, 0, 0, 0.6);
+      --glass: rgba(8, 15, 32, 0.78);
+      --hex-w: 110px;
+      --hex-h: 96px;
+      --token-size: 72px;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      color: var(--ink);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      background: linear-gradient(135deg, rgba(10, 18, 38, 0.92), rgba(12, 29, 62, 0.88)),
+      url('res/apollogalaxy_bg.jpg') center/cover fixed;
+      padding: 32px 18px 42px;
+    }
+
+    .glass {
+      width: min(1240px, 100%);
+      background: var(--glass);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      box-shadow: 0 12px 40px var(--shadow);
+      padding: 18px 18px 26px;
+      backdrop-filter: blur(10px);
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 8px 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    h1 {
+      margin: 0;
+      letter-spacing: 0.5px;
+      font-size: 26px;
+    }
+
+    .tagline {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .top-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: stretch;
+      margin-top: 12px;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
+
+    .controls {
+      flex: 1;
+      min-width: 260px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      align-items: center;
+    }
+
+    .dice-area, .status {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .die {
+      width: 70px;
+      height: 70px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--ink);
+      box-shadow: 0 8px 20px var(--shadow);
+    }
+
+    .die.enemy-die {
+      background: linear-gradient(135deg, rgba(255, 123, 156, 0.22), rgba(255, 123, 156, 0.08));
+    }
+
+    button {
+      cursor: pointer;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: linear-gradient(135deg, rgba(111, 227, 255, 0.22), rgba(111, 227, 255, 0.08));
+      color: var(--ink);
+      font-size: 15px;
+      letter-spacing: 0.2px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.35);
+      border-color: rgba(111, 227, 255, 0.4);
+    }
+
+    button.secondary {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .status-line {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ink);
+    }
+
+    .board-wrapper {
+      margin-top: 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: radial-gradient(circle at 20% 20%, rgba(111, 227, 255, 0.08), transparent 40%),
+      radial-gradient(circle at 80% 40%, rgba(255, 123, 156, 0.12), transparent 40%),
+      rgba(6, 10, 24, 0.8);
+      overflow: hidden;
+      position: relative;
+    }
+
+    #grid {
+      position: relative;
+      margin: 14px auto 8px;
+      transition: height 0.2s ease;
+      min-height: 520px;
+    }
+
+    .hex {
+      position: absolute;
+      width: var(--hex-w);
+      height: var(--hex-h);
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .hex.goal {
+      border-color: rgba(111, 227, 255, 0.65);
+      box-shadow: 0 0 0 2px rgba(111, 227, 255, 0.35), 0 10px 18px var(--shadow);
+    }
+
+    .hex.goal::after {
+      content: '✦';
+      color: var(--accent);
+      font-size: 22px;
+      text-shadow: 0 0 8px rgba(111, 227, 255, 0.9);
+    }
+
+    .hex.has-hero {
+      background: rgba(111, 227, 255, 0.18);
+      box-shadow: 0 10px 28px rgba(111, 227, 255, 0.24);
+    }
+
+    .hex:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .token {
+      width: var(--token-size);
+      height: var(--token-size);
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6));
+    }
+
+    .token.hero {
+      background-image: url('res/hero.png');
+    }
+
+    .token.enemy {
+      background-image: url('res/evil.png');
+    }
+
+    .enemy-power {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      font-size: 12px;
+      padding: 4px 7px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #ffd2df;
+    }
+
+    .log {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      min-height: 90px;
+      max-height: 160px;
+      overflow-y: auto;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .log-line {
+      margin: 2px 0;
+      color: var(--ink);
+    }
+
+    .log-line.info { color: var(--ink); }
+    .log-line.good { color: #9efac2; }
+    .log-line.bad { color: var(--danger); }
+
+    @media (max-width: 840px) {
+      body { padding: 12px 10px 26px; }
+      .glass { padding: 12px; }
+      header { flex-direction: column; align-items: flex-start; }
+      h1 { font-size: 22px; }
+      .die { width: 62px; height: 62px; font-size: 22px; }
+      #grid { min-height: 440px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="glass">
+    <header>
+      <div>
+        <h1>Astro Dungeons</h1>
+        <div class="tagline">Klikni na sousední hex pro tah. Nepřátelé pak udělají svůj krok.</div>
+      </div>
+      <div class="badge">Cíl: horní pravý hex ✦</div>
+    </header>
+
+    <div class="top-row">
+      <div class="panel controls">
+        <div class="dice-area">
+          <div class="die" id="hero-roll" title="Poslední hod hrdiny v souboji">–</div>
+          <div class="die enemy-die" id="enemy-roll" title="Poslední hod nepřítele">–</div>
+        </div>
+        <div class="status">
+          <div class="badge">Životy: <span id="hp"></span></div>
+          <div class="badge">Zbraň: <span id="weapon"></span></div>
+          <div class="badge">Štít: <span id="shield"></span></div>
+          <div class="badge">Nepřátelé: <span id="enemy-count"></span></div>
+        </div>
+        <div class="status">
+          <div class="badge">Tah: klikni na sousední hex</div>
+          <button class="secondary" id="reset">Reset</button>
+        </div>
+      </div>
+      <div class="panel" style="min-width: 260px; flex: 1;">
+        <div class="status-line">
+          <strong>Pravidla:</strong>
+          <span>1) Klikni na sousední hex – posuneš se o 1. Pak se všichni záporáci posunou o 1 k tobě.</span>
+          <span>2) Souboj: zbraň + hod kostkou vs. síla nepřítele + jeho hod. Štít sníží zranění.</span>
+          <span>3) Silnější nepřátelé se rodí dál. Po výhře může spadnout +1 zbraň nebo +1 štít.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="board-wrapper">
+      <div id="grid"></div>
+    </div>
+
+    <div class="log" id="log"></div>
+  </div>
+
+  <script>
+    // Nastavení mřížky
+    const ROWS = 7;
+    const COLS = 7;
+    const HEX_SIZE = 48; // poloměr pointy-top hexu v px
+    const HERO_HP_MAX = 12;
+    const HERO_BASE_WEAPON = 1;
+    const HERO_BASE_SHIELD = 1;
+    const INITIAL_ENEMIES = 6;
+    const ENEMY_SPAWN_CHANCE = 0.25;
+    const LOOT_CHANCE = 0.65; // šance na drop z nepřítele
+
+    // Odkazy na DOM
+    const gridEl = document.getElementById('grid');
+    const logEl = document.getElementById('log');
+    const hpEl = document.getElementById('hp');
+    const weaponEl = document.getElementById('weapon');
+    const shieldEl = document.getElementById('shield');
+    const enemyCountEl = document.getElementById('enemy-count');
+    const heroRollEl = document.getElementById('hero-roll');
+    const enemyRollEl = document.getElementById('enemy-roll');
+    const resetBtn = document.getElementById('reset');
+
+    // Stav hry
+    const heroStart = { q: 0, r: ROWS - 1 };
+    const goal = { q: COLS - 1, r: 0 };
+    let hero;
+    let enemies = [];
+    let gameOver = false;
+    let lastHeroRoll = '–';
+    let lastEnemyRoll = '–';
+    const hexElements = new Map();
+
+    initSizing();
+    buildBoard();
+    resetGame();
+
+    resetBtn.addEventListener('click', resetGame);
+
+    function initSizing() {
+      const root = document.documentElement;
+      root.style.setProperty('--hex-w', `${HEX_SIZE * 2}px`);
+      root.style.setProperty('--hex-h', `${Math.sqrt(3) * HEX_SIZE}px`);
+      root.style.setProperty('--token-size', `${HEX_SIZE * 1.45}px`);
+    }
+
+    function buildBoard() {
+      gridEl.innerHTML = '';
+      hexElements.clear();
+      let maxX = 0;
+      let maxY = 0;
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let q = 0; q < COLS; q++) {
+          const { x, y } = axialToPixel(q, r);
+          const hex = document.createElement('div');
+          hex.className = 'hex';
+          hex.style.left = `${x}px`;
+          hex.style.top = `${y}px`;
+          hex.dataset.q = q;
+          hex.dataset.r = r;
+          hex.addEventListener('click', () => handleHexClick(q, r));
+          gridEl.appendChild(hex);
+          hexElements.set(`${q},${r}`, hex);
+          maxX = Math.max(maxX, x);
+          maxY = Math.max(maxY, y);
+        }
+      }
+
+      const width = maxX + getHexWidth() + 12;
+      const height = maxY + getHexHeight() + 12;
+      gridEl.style.width = `${width}px`;
+      gridEl.style.height = `${height}px`;
+    }
+
+    function getHexWidth() {
+      return HEX_SIZE * 2;
+    }
+
+    function getHexHeight() {
+      return Math.sqrt(3) * HEX_SIZE;
+    }
+
+    function axialToPixel(q, r) {
+      const x = HEX_SIZE * Math.sqrt(3) * (q + r / 2);
+      const y = HEX_SIZE * 1.5 * r;
+      return { x, y };
+    }
+
+    function resetGame() {
+      hero = { ...heroStart, hp: HERO_HP_MAX, weapon: HERO_BASE_WEAPON, shield: HERO_BASE_SHIELD };
+      enemies = [];
+      gameOver = false;
+      lastHeroRoll = '–';
+      lastEnemyRoll = '–';
+      clearLog();
+      spawnInitialEnemies();
+      render();
+      appendLog('Start: HP 12, zbraň 1, štít 1. Silnější záporáci čekají dál od startu.', 'info');
+      appendLog('Klikni na sousední hex pro tah. Po tvém pohybu se pohnou záporáci.', 'info');
+    }
+
+    function handleHexClick(q, r) {
+      if (gameOver) {
+        appendLog('Hra je u konce. Klikni na Reset pro nový běh.', 'info');
+        return;
+      }
+      heroStep({ q, r });
+      if (!gameOver) {
+        enemiesAct();
+        if (!gameOver && Math.random() < ENEMY_SPAWN_CHANCE) {
+          spawnEnemy();
+        }
+      }
+      render();
+    }
+
+    function heroStep(target) {
+      fightAnyOnHero(); // pokud někdo stojí na stejné dlaždici, řeší se dřív
+      if (gameOver) return;
+
+      if (!isInside(target)) {
+        appendLog('Mimo desku. Klikni na sousední hex.', 'info');
+        return;
+      }
+
+      const isAdjacent = neighbors(hero).some(n => n.q === target.q && n.r === target.r);
+      if (!isAdjacent) {
+        appendLog('Musíš kliknout na sousední hex.', 'info');
+        return;
+      }
+
+      hero.q = target.q;
+      hero.r = target.r;
+      appendLog(`Hrdina postupuje na ${key(hero)}.`, 'info');
+      fightAnyOnHero();
+
+      if (!gameOver && hero.q === goal.q && hero.r === goal.r) {
+        appendLog('Dorazil jsi do cíle! 🌟', 'good');
+        gameOver = true;
+      }
+    }
+
+    function enemiesAct() {
+      // Seřadíme podle vzdálenosti, aby bližší reagovali dřív
+      const ordered = [...enemies].sort((a, b) => axialDistance(a, hero) - axialDistance(b, hero));
+      const nextEnemies = [];
+
+      for (const enemy of ordered) {
+        const path = findPath(enemy, hero);
+        const step = path[0];
+        const target = step ? step : enemy;
+
+        // Pokud už je políčko zabrané jiným novým nepřítelem, zůstane stát
+        const occupied = nextEnemies.some(e => e.q === target.q && e.r === target.r);
+
+        if (target.q === hero.q && target.r === hero.r) {
+          const survived = resolveBattleAgainst(enemy);
+          if (gameOver) {
+            enemies = nextEnemies;
+            return;
+          }
+          if (survived) {
+            // hrdina padl by ukončil, ale pro jistotu neukládáme nepřítele
+            nextEnemies.push({ ...target, strength: enemy.strength });
+          }
+        } else if (occupied) {
+          nextEnemies.push(enemy);
+        } else {
+          nextEnemies.push({ ...target, strength: enemy.strength });
+        }
+      }
+
+      enemies = nextEnemies;
+    }
+
+    function fightAnyOnHero() {
+      let idx;
+      while (!gameOver && (idx = enemyAt(hero.q, hero.r)) >= 0) {
+        resolveBattleAtIndex(idx);
+      }
+    }
+
+    function enemyAt(q, r) {
+      return enemies.findIndex(e => e.q === q && e.r === r);
+    }
+
+    function resolveBattleAtIndex(enemyIndex) {
+      const enemy = enemies[enemyIndex];
+      enemies.splice(enemyIndex, 1);
+      resolveCombat(enemy);
+    }
+
+    function resolveBattleAgainst(enemy) {
+      // použití, když na hrdinu došel nepřítel
+      return resolveCombat(enemy);
+    }
+
+    function resolveCombat(enemy) {
+      const heroRoll = rollDie();
+      const enemyRoll = rollDie();
+      lastHeroRoll = heroRoll;
+      lastEnemyRoll = enemyRoll;
+      const heroScore = hero.weapon + heroRoll;
+      const enemyScore = enemy.strength + enemyRoll;
+      const cell = `[${enemy.q},${enemy.r}]`;
+      const win = heroScore >= enemyScore;
+
+      if (win) {
+        appendLog(`Souboj na ${cell}: hrdina ${heroScore} (zbraň ${hero.weapon}+${heroRoll}) vs. záporák ${enemyScore} (síla ${enemy.strength}+${enemyRoll}) → vítězství!`, 'good');
+        maybeDropLoot();
+        return false; // enemy died
+      } else {
+        const dmg = Math.max(1, enemyScore - hero.shield);
+        hero.hp = Math.max(0, hero.hp - dmg);
+        appendLog(`Souboj na ${cell}: hrdina ${heroScore} vs. záporák ${enemyScore} → zásah, -${dmg} HP.`, 'bad');
+        if (hero.hp <= 0) {
+          gameOver = true;
+          appendLog('Hrdina padl. Zkus to znovu!', 'bad');
+        }
+        return true; // enemy would survive this step (vrací se do seznamu při enemy-act)
+      }
+    }
+
+    function maybeDropLoot() {
+      if (Math.random() > LOOT_CHANCE) return;
+      const type = Math.random() < 0.5 ? 'weapon' : 'shield';
+      hero[type] += 1;
+      const label = type === 'weapon' ? 'zbraň' : 'štít';
+      appendLog(`Kořist! +1 ${label}.`, 'good');
+    }
+
+    function findPath(start, target) {
+      const queue = [start];
+      const cameFrom = new Map();
+      const seen = new Set([key(start)]);
+
+      while (queue.length) {
+        const current = queue.shift();
+        if (current.q === target.q && current.r === target.r) break;
+
+        for (const n of neighbors(current)) {
+          const k = key(n);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          cameFrom.set(k, current);
+          queue.push(n);
+        }
+      }
+
+      const path = [];
+      let curKey = key(target);
+      if (!cameFrom.has(curKey) && curKey !== key(start)) return path;
+
+      while (curKey !== key(start)) {
+        const [q, r] = curKey.split(',').map(Number);
+        path.unshift({ q, r });
+        curKey = key(cameFrom.get(curKey));
+      }
+      return path;
+    }
+
+    function axialDistance(a, b) {
+      const dq = Math.abs(a.q - b.q);
+      const dr = Math.abs(a.r - b.r);
+      const ds = Math.abs((a.q + a.r) - (b.q + b.r));
+      return (dq + dr + ds) / 2;
+    }
+
+    function neighbors(cell) {
+      const dirs = [
+        { q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 },
+        { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 },
+      ];
+      return dirs
+        .map(d => ({ q: cell.q + d.q, r: cell.r + d.r }))
+        .filter(isInside);
+    }
+
+    function isInside(cell) {
+      return cell.q >= 0 && cell.q < COLS && cell.r >= 0 && cell.r < ROWS;
+    }
+
+    function key(cell) {
+      return `${cell.q},${cell.r}`;
+    }
+
+    function spawnInitialEnemies() {
+      let attempts = 0;
+      while (enemies.length < INITIAL_ENEMIES && attempts < 200) {
+        spawnEnemy();
+        attempts++;
+      }
+    }
+
+    function spawnEnemy() {
+      const candidate = randomFreeCell();
+      if (!candidate) return;
+      const strength = pickStrength(candidate);
+      enemies.push({ ...candidate, strength });
+      appendLog(`Ve stínu se objevil záporák síly ${strength} na ${key(candidate)}.`, 'info');
+    }
+
+    function pickStrength(cell) {
+      const dist = axialDistance(cell, heroStart);
+      if (dist <= 2) return randomBetween(1, 2);
+      if (dist <= 4) return randomBetween(2, 4);
+      return randomBetween(4, 6);
+    }
+
+    function randomBetween(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function randomFreeCell() {
+      const free = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let q = 0; q < COLS; q++) {
+          if (q === hero.q && r === hero.r) continue;
+          if (q === goal.q && r === goal.r) continue;
+          if (enemyAt(q, r) >= 0) continue;
+          free.push({ q, r });
+        }
+      }
+      if (!free.length) return null;
+      const pick = free[Math.floor(Math.random() * free.length)];
+      return pick;
+    }
+
+    function render() {
+      document.querySelectorAll('.token, .enemy-power').forEach(el => el.remove());
+
+      hexElements.forEach((hex, coord) => {
+        hex.classList.toggle('goal', coord === key(goal));
+        hex.classList.toggle('has-hero', coord === key(hero));
+      });
+
+      const heroHex = hexElements.get(key(hero));
+      if (heroHex) {
+        const token = document.createElement('div');
+        token.className = 'token hero';
+        heroHex.appendChild(token);
+      }
+
+      enemies.forEach(enemy => {
+        const hex = hexElements.get(key(enemy));
+        if (!hex) return;
+        const token = document.createElement('div');
+        token.className = 'token enemy';
+        hex.appendChild(token);
+        const badge = document.createElement('div');
+        badge.className = 'enemy-power';
+        badge.textContent = `S${enemy.strength}`;
+        hex.appendChild(badge);
+      });
+
+      hpEl.textContent = `${hero.hp} / ${HERO_HP_MAX}`;
+      weaponEl.textContent = hero.weapon;
+      shieldEl.textContent = hero.shield;
+      enemyCountEl.textContent = enemies.length;
+      updateDiceDisplay(lastHeroRoll, lastEnemyRoll);
+    }
+
+    function updateDiceDisplay(heroVal, enemyVal) {
+      heroRollEl.textContent = heroVal;
+      enemyRollEl.textContent = enemyVal;
+    }
+
+    function rollDie() {
+      return Math.floor(Math.random() * 6) + 1;
+    }
+
+    function appendLog(text, type = 'info') {
+      const line = document.createElement('div');
+      line.textContent = text;
+      line.className = `log-line ${type}`;
+      logEl.appendChild(line);
+      while (logEl.children.length > 9) {
+        logEl.removeChild(logEl.firstChild);
+      }
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function clearLog() {
+      logEl.innerHTML = '';
+    }
+  </script>
+</body>
+</html>
